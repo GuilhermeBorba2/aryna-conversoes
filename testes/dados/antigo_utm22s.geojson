@@ -1,0 +1,1 @@
+{"type": "FeatureCollection", "features": [{"id": "0", "type": "Feature", "properties": {"nome": "Estrada UTM"}, "geometry": {"type": "LineString", "coordinates": [[689135.1727392265, 9839660.072229242], [691361.7981386869, 9840764.199232547], [693587.1965480092, 9840209.599708952]]}}], "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::31982"}}}

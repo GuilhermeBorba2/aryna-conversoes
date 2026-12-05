@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Campo Serra</name>
+<Style id="s1"><IconStyle><color>ff0000ff</color></IconStyle></Style>
+<Folder><name>Afloramentos</name>
+<Placemark><name>AF-01 Granito</name><description><![CDATA[<b>Litologia:</b> granito róseo<br/>Foliação N30E]]></description><styleUrl>#s1</styleUrl>
+<ExtendedData><Data name="litologia"><value>Granito</value></Data><Data name="mergulho"><value>35</value></Data><Data name="codigo"><value>007</value></Data></ExtendedData>
+<Point><coordinates>-60.6712,2.8195,95</coordinates></Point></Placemark>
+<Placemark><name>AF-02 Xisto ção</name><ExtendedData><Data name="litologia"><value>Xisto</value></Data><Data name="mergulho"><value>42.5</value></Data></ExtendedData>
+<Point><coordinates>-60.6650,2.8240,0</coordinates></Point></Placemark>
+</Folder>
+<Folder><name>Caminhamento</name>
+<Placemark><name>Perfil A</name><LineString><coordinates>-60.67,2.81 -60.66,2.82 -60.65,2.825</coordinates></LineString></Placemark>
+</Folder>
+<Placemark><name>Área de estudo</name><Polygon><outerBoundaryIs><LinearRing><coordinates>-60.70,2.80 -60.60,2.80 -60.60,2.86 -60.70,2.86 -60.70,2.80</coordinates></LinearRing></outerBoundaryIs>
+<innerBoundaryIs><LinearRing><coordinates>-60.68,2.82 -60.66,2.82 -60.66,2.84 -60.68,2.84 -60.68,2.82</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark>
+<Placemark><name>Multi</name><MultiGeometry><Point><coordinates>-60.62,2.83</coordinates></Point><LineString><coordinates>-60.62,2.83 -60.61,2.84</coordinates></LineString></MultiGeometry></Placemark>
+<Placemark><name>Sem geom</name></Placemark>
+</Document></kml>

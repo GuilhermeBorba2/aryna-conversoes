@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" creator="eTrex 32x" version="1.1">
+<wpt lat="2.8195" lon="-60.6712"><ele>95.3</ele><time>2026-05-01T10:00:00Z</time><name>PT-001</name><cmt>afloramento de granito</cmt><sym>Flag, Blue</sym></wpt>
+<wpt lat="2.8240" lon="-60.6650"><ele>88</ele><name>PT-002 Açaí</name></wpt>
+<trk><name>Caminhamento 1</name><trkseg>
+<trkpt lat="2.81" lon="-60.67"><ele>90</ele><time>2026-05-01T10:00:00Z</time></trkpt>
+<trkpt lat="2.815" lon="-60.665"><ele>92</ele><time>2026-05-01T10:05:00Z</time></trkpt>
+<trkpt lat="2.82" lon="-60.66"><ele>94</ele><time>2026-05-01T10:10:00Z</time></trkpt></trkseg></trk>
+<rte><name>Rota A</name><rtept lat="2.80" lon="-60.70"/><rtept lat="2.805" lon="-60.69"/></rte>
+</gpx>

@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="pt-BR">
+<title>Aryna Conversões</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a field geologist
+   IDEA a printed survey map sheet: neatline, graticule ticks, legend panel in the margin
+   PICTURE the map itself — every loaded file drawn live; it is also where files are dropped
+   COLOUR paper #fbfbf2, ink #13242e, contour brown #a8551b, route magenta #d6127e, sea #bfe3ee
+   TYPE Overpass 800 for titles, Overpass for text
+   LAYOUT laptop: legend panel left (controls), map right; phone: title, map, controls */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef0);--mute:light-dark(#4d5d66,#9fb2b9);--line:light-dark(#d9d6c4,#26404c);--card:light-dark(#ffffff,#122733);--brown:light-dark(#a8551b,#e0955c);--mag:light-dark(#d6127e,#ff5cb0);--sea:light-dark(#bfe3ee,#173a49);--seaink:light-dark(#0f5368,#9fd7e8);--ok:light-dark(#1f7a3a,#6fd08a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 18px;max-width:60ch}
+.grid{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(330px,400px) minmax(0,1fr);align-items:stretch}}
+.panel{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.box h2{font-size:16px;margin:0 0 10px;font-weight:800}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:9px 14px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+button:focus-visible,.btn:focus-within,select:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.go{background:var(--mag);border-color:var(--mag);color:#fff;width:100%;justify-content:center;font-size:17px;min-height:52px}
+.go:hover{background:color-mix(in srgb,var(--mag) 85%,#000)}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.btn input{display:none}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg label:nth-child(n+4){border-top:1.5px solid var(--ink)}
+.seg label:nth-child(4){border-left:0}
+.seg label{text-align:center;padding:10px 4px;cursor:pointer;font-weight:600;border-left:1.5px solid var(--ink)}
+.seg label:first-child{border-left:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg)}
+.seg small{display:block;font-weight:400;font-size:13px;opacity:.8}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.row>label{font-size:14px;color:var(--mute);width:100%}
+select{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;flex:1}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--mag);flex:none}
+.files{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+.files li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.files li:first-child{border-top:0}
+.tag{font-size:12px;font-weight:800;border-radius:4px;padding:2px 6px;background:var(--sea);color:var(--seaink);text-transform:uppercase}
+.fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fn small{display:block;color:var(--mute);white-space:normal}
+.fn small.err{color:var(--bad)}
+.x{min-height:32px;padding:2px 9px;border-color:var(--line);font-size:14px}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.mapbox{position:relative;border:2px solid var(--ink);border-radius:4px;background:var(--bg);min-height:min(68vh,640px);outline:1px solid var(--ink);outline-offset:4px;margin:5px}
+.mapbox.over{background:color-mix(in srgb,var(--sea) 55%,var(--bg))}
+.mapbox>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.legend{position:absolute;right:12px;bottom:12px;background:var(--card);border:1px solid var(--ink);padding:8px 12px;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.legend span{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.legend i{display:inline-block;width:18px;height:10px}
+.hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;text-align:center;background:var(--card);color:var(--ink);border:1.5px dashed var(--brown);padding:18px 22px;border-radius:8px;max-width:80%;cursor:pointer;font:inherit}
+.hint:hover{background:color-mix(in srgb,var(--sea) 40%,var(--card));border-style:solid}
+.hint b{display:block;font-size:20px}
+.hint span{color:var(--mute);font-size:14px}
+.result{margin-top:22px}
+.legend{top:12px;bottom:auto;padding:6px;gap:2px;max-height:45%;overflow:auto}
+.legend button{display:flex;gap:8px;align-items:center;border:0;background:transparent;color:var(--ink);font-size:13px;min-height:28px;padding:3px 8px;border-radius:6px;text-align:left;white-space:nowrap}
+.legend button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.legend button.sel{background:color-mix(in srgb,var(--ink) 12%,transparent);font-weight:700}
+.legend button.apagado{opacity:.45}
+.legend button.todos{font-weight:700;color:var(--mag)}
+.legend i{border-radius:3px}
+.fundos{position:absolute;right:12px;bottom:40px;display:flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--card);z-index:1}
+.fundos button{border:0;border-radius:0;min-height:30px;padding:4px 10px;font-size:13px}
+.fundos button+button{border-left:1px solid var(--line)}
+.fundos button.sel{background:var(--ink);color:var(--bg)}
+.credito{position:absolute;right:18px;bottom:30px;font-size:10px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;pointer-events:none;max-width:60%;text-align:right}
+.zctl{position:absolute;left:12px;bottom:56px;display:flex;flex-direction:column;border:1px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--card)}
+.zctl button{border:0;border-radius:0;min-height:34px;width:34px;justify-content:center;font-size:18px;padding:0}
+.zctl button+button{border-top:1px solid var(--line)}
+#svg{cursor:grab;touch-action:none}
+#svg.arrastando{cursor:grabbing}
+.files li.cam{cursor:pointer;border-radius:6px}
+.files li.cam:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.files li.sel{background:color-mix(in srgb,var(--mag) 12%,transparent)}
+.fechar{margin-left:auto}
+@media(min-width:900px) and (min-height:560px){
+html,body{height:100%;overflow:hidden}
+body>.band:first-child{height:100%;display:flex;flex-direction:column;padding-block:14px}
+body>.band:first-child>.wrap{flex:1;min-height:0;width:100%;display:flex;flex-direction:column}
+.topo{margin-bottom:8px;gap:12px}
+.topo .sub{font-size:14px}
+.logo{width:64px}
+h1{font-size:28px;margin-bottom:2px}
+.grid{flex:1;min-height:0}
+.panel{min-height:0;overflow-y:auto;gap:12px;padding:2px 6px 2px 2px;scrollbar-width:thin}
+.box{padding:12px}
+.box h2{margin-bottom:8px}
+.panel>*{flex:none}
+#boxArq{flex:1 1 auto;min-height:200px;display:flex;flex-direction:column}
+.btns .btn,.btns button{padding:7px 12px}
+.status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo{width:46px}
+#boxArq .files{flex:1;min-height:40px;max-height:none}
+.row{margin-top:10px}
+.check{margin-top:6px}
+.seg label{padding:7px 4px}
+button,.btn,select{min-height:40px}
+.go{min-height:48px;flex:none}
+.mapbox{min-height:0;height:auto}
+.result{position:absolute;left:12px;right:12px;bottom:12px;margin:0;max-height:48%;overflow:auto;background:var(--card);border:1.5px solid var(--ink);border-radius:10px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:2}
+.done{margin-bottom:6px}
+}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.warn{color:var(--brown);font-size:13px}
+.done{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.done strong{font-size:18px}
+.status{font-size:14px;color:var(--mute);min-height:1.5em;margin:0}
+footer{color:var(--mute);font-size:13px}
+.topo{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.topo .sub{margin:0;max-width:none}
+.logo{width:clamp(64px,8vw,92px);height:auto;flex:none}
+.carregando{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(3px);padding:16px}
+.carta{width:min(560px,100%);background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:22px 26px 18px;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.cTitulo{font-weight:800;font-size:20px;margin:0 0 4px}
+.cDet{color:var(--mute);font-size:14px;margin:8px 0 0;min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pista{position:relative;height:100px;margin:0 30px}
+.trilho{position:absolute;left:0;right:0;bottom:0;height:14px;border-radius:7px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.feito{height:100%;width:0;background:var(--mag);border-radius:7px;transition:width .35s ease}
+.gato.gato3d{width:100px;height:92px;bottom:0}
+.gato{position:absolute;bottom:12px;width:118px;height:auto;left:0;transform:translateX(-50%);transition:left .35s ease;pointer-events:none}
+.pct{position:absolute;right:-30px;bottom:-24px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.destino{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--sea) 45%,transparent)}
+.linhaDestino{display:flex;gap:8px;align-items:center}
+#rowZona>label{width:auto;flex:none;color:var(--ink);font-weight:600}
+#rowZona select{flex:1}
+#rowZona .nota{width:100%}
+.linhaInfo{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+.linhaInfo small{display:inline}
+.zsel{display:inline-flex;gap:4px;align-items:center;margin:0;font-size:12.5px;color:var(--ink);font-weight:600;flex-wrap:wrap}
+.zsel select{min-height:24px;padding:0 4px;font-size:13px;flex:none;width:auto;border-radius:6px}
+.zsel em{font-style:normal;font-weight:400;color:var(--mute);font-size:12px}
+.nota{color:var(--mute);font-size:12.5px;margin:6px 0 0;line-height:1.35}
+.linhaDestino .destino{flex:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.linhaDestino button{flex:none}
+.destino.vazio{color:var(--mute);background:transparent;border:1.5px dashed var(--line)}
+@media(max-width:600px){.mapbox{min-height:320px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="topo"><img src="logo.png" alt="" class="logo"><div>
+  <h1>Aryna Conversões</h1>
+  <p class="sub">KML/KMZ, Shapefile, GTM, GPX, GeoJSON e DXF, vários arquivos de uma vez. Seus arquivos não saem do computador.</p>
+  </div></div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="box" id="boxArq">
+        <h2>1. Arquivos</h2>
+        <div class="btns">
+          <label class="btn">+ Arquivos<input id="inArq" type="file" multiple accept=".kml,.kmz,.gtm,.gpx,.geojson,.json,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip"></label>
+          <label class="btn">+ Pasta<input id="inPasta" type="file" webkitdirectory multiple></label>
+          <button id="limpar" type="button" hidden>Limpar</button>
+        </div>
+        <p class="empty" id="vazio" style="margin-top:10px">Ou arraste para o mapa. Para shapefile, selecione o .shp junto com .dbf e .prj (ou um .zip).</p>
+        <ul class="files" id="lista"></ul>
+      </div>
+
+      <div class="box">
+        <h2>2. Converter para</h2>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="saida" value="shp" checked>Shapefile<small>.shp</small></label>
+          <label><input type="radio" name="saida" value="kml">KML<small>Google Earth</small></label>
+          <label><input type="radio" name="saida" value="gtm">GTM<small>TrackMaker</small></label>
+          <label><input type="radio" name="saida" value="gpx">GPX<small>GPS Garmin</small></label>
+          <label><input type="radio" name="saida" value="geojson">GeoJSON<small>web / QGIS</small></label>
+          <label><input type="radio" name="saida" value="dxf">DXF<small>AutoCAD</small></label>
+        </div>
+        <div id="optShp">
+          <div class="row"><label for="proj">Sistema de coordenadas (Shapefile e DXF)</label>
+            <select id="proj">
+              <option value="utm" selected>SIRGAS 2000 / UTM, fuso de cada arquivo</option>
+              <option value="sirgas">SIRGAS 2000, graus (EPSG:4674)</option>
+              <option value="wgs84">WGS 84, graus (EPSG:4326)</option>
+            </select></div>
+        </div>
+        <p class="nota" id="notaFusoArq" hidden>Cada arquivo sai no fuso mostrado ao lado dele na lista. Confira e troque se precisar.</p>
+        <p class="nota" id="notaWgs" hidden>KML, GTM, GPX e GeoJSON saem sempre em WGS 84 (padrão desses formatos).</p>
+        <div class="row" id="rowZona"><label for="zona" id="zonaRotulo">Fuso UTM</label>
+          <select id="zona"></select>
+          <select id="hemi" aria-label="Hemisfério"><option value="N">Norte</option><option value="S">Sul</option></select>
+          <small class="nota" id="zonaNota"></small>
+        </div>
+        <label class="check"><input type="checkbox" id="juntar"><span title="Cria a coluna “arquivo” com a origem de cada feição">Juntar tudo num arquivo só</span></label>
+        <label class="check" id="rowZip"><input type="checkbox" id="zipar" checked><span>Compactar cada shapefile num .zip</span></label>
+        <label class="check" id="rowFechadas"><input type="checkbox" id="fechadas" checked><span>Trilhas e polilinhas fechadas (GTM e DXF) viram polígonos</span></label>
+      </div>
+
+      <div class="box" id="boxDestino" hidden>
+        <h2>3. Salvar em</h2>
+        <div class="linhaDestino"><p class="destino" id="destino">Nenhuma pasta escolhida</p><button id="escolherDestino" type="button">Escolher pasta…</button></div>
+      </div>
+
+      <button class="go" id="converter" type="button" disabled>Converter</button>
+      <p class="status" id="status" aria-live="polite"></p>
+    </div>
+
+    <div class="mapbox" id="mapa">
+      <svg id="svg" aria-label="Prévia dos dados carregados"></svg>
+      <button class="hint" id="hint" type="button"><b>Clique ou arraste os arquivos para cá</b><span>KML, KMZ, Shapefile, GTM, GPX, GeoJSON, DXF ou .zip</span></button>
+      <div class="legend" id="legenda" hidden></div>
+      <div class="fundos" id="fundos" hidden></div>
+      <div class="credito" id="credito"></div>
+      <div class="zctl" id="mapaCtl" hidden><button id="zMais" type="button" aria-label="Aproximar">+</button><button id="zMenos" type="button" aria-label="Afastar">−</button><button id="zTudo" type="button" aria-label="Ver tudo" title="Ver tudo">⤢</button></div>
+  <section class="result" id="resultado" hidden>
+      <div class="done"><strong id="resTitulo"></strong><button id="fecharRes" class="x fechar" type="button" aria-label="Fechar resultado">✕</button><button id="baixar" type="button" hidden>Baixar de novo</button><button id="abrirPasta" type="button" hidden>Abrir pasta</button></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Origem</th><th>Pontos</th><th>Linhas</th><th>Polígonos</th><th>Sistema</th><th>Gerado</th></tr></thead><tbody id="tabela"></tbody></table></div>
+    </section>
+    </div>
+  </div>
+
+
+</div></div>
+<div class="carregando" id="carregando" hidden role="status" aria-live="polite">
+  <div class="carta">
+    <p class="cTitulo" id="cTitulo">Carregando…</p>
+    <div class="pista"><div class="trilho"><div class="feito" id="cFeito"></div></div>
+      <video class="gato" id="gato" src="gato.webm" loop muted playsinline aria-hidden="true"></video>
+      <canvas class="gato gato3d" id="gato3d" aria-hidden="true" hidden></canvas>
+      <span class="pct" id="cPct">0%</span></div>
+    <p class="cDet" id="cDet"></p>
+  </div>
+</div>
+
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/togeojson.umd.js"></script>
+<script src="vendor/proj4.js"></script>
+<script src="conversor.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const deps = { JSZip: window.JSZip, toGeoJSON: window.toGeoJSON, proj4: window.proj4, DOMParser: window.DOMParser };
+let arquivos = [];   // {nome, buffer}
+let camadas = [], errosLeitura = [], ultimo = null, zonaTocada = false;
+let zonaArq = [];             // fuso de cada arquivo carregado: {zona, sul, auto}
+const zonaManual = {};        // fusos trocados à mão, por nome de arquivo
+function zonaDaCamada(k) {
+  const c = []; k.feicoes.forEach(f => ConversorGeo.coordsDeGeom(f.geometry, c));
+  if (!c.length) return null;
+  let sx = 0, sy = 0; c.forEach(p => { sx += p[0]; sy += p[1]; });
+  return ConversorGeo.zonaDe(sx / c.length, sy / c.length);
+}
+
+for (let z = 17; z <= 25; z++) $("zona").insertAdjacentHTML("beforeend", `<option value="${z}">${z} (MC ${z * 6 - 183}°)</option>`);
+$("zona").value = "20";
+
+const saida = () => document.querySelector("input[name=saida]:checked").value;
+const opcoes = () => ({ saida: saida(), projecao: $("proj").value, zona: +$("zona").value, sul: $("hemi").value === "S", zonas: camadas.map((k, i) => zonaArq[i]),
+  juntar: $("juntar").checked, fechadasViramPoligono: $("fechadas").checked });
+
+function atualizaOpcoes() {
+  const comSistema = saida() === "shp" || saida() === "dxf";
+  $("optShp").hidden = !comSistema;
+  const shp = saida() === "shp", proj = $("proj").value;
+  $("notaWgs").hidden = comSistema;
+  $("rowZip").hidden = !shp;
+  // o fuso fica sempre à mostra para a pessoa escolher
+  const semPrj = camadas.some(k => k.precisaFuso || /sem \.prj/.test(k.origemProj || ""));
+  const unificado = comSistema && proj === "utm" && $("juntar").checked;
+  $("rowZona").hidden = !(unificado || semPrj);
+  $("zonaRotulo").textContent = unificado ? "Fuso do unificado" : "Fuso (sem .prj)";
+  $("zonaNota").textContent = unificado ? "Juntando tudo, sai um shapefile só, num fuso só." : "Usado para ler shapefiles sem .prj e DXF em metros.";
+  $("notaFusoArq").hidden = !(comSistema && proj === "utm" && !$("juntar").checked && camadas.length);
+  $("converter").textContent = arquivos.length ? `Converter ${grupos()} para ${NOMES_SAIDA[saida()]}` : "Converter";
+}
+const NOMES_SAIDA = { shp: "Shapefile", kml: "KML", gtm: "GTM", gpx: "GPX", geojson: "GeoJSON", dxf: "DXF" };
+const grupos = () => { const n = camadas.length; return n === 1 ? "1 arquivo" : n + " arquivos"; };
+
+/* ---------- preferências da tela ----------
+   No programa ficam no config.json (%APPDATA%\\ArynaConversoes); aberto no navegador, na memória do navegador. */
+const PREF = {};
+function prefGrava(k, v) {
+  PREF[k] = String(v);
+  if (typeof window.gravarPreferencia === "function") window.gravarPreferencia(k, String(v)).catch(() => {});
+  else { try { localStorage.setItem("aryna-" + k, String(v)); } catch (e) {} }
+}
+async function prefCarrega() {
+  try {
+    if (typeof window.preferencias === "function") Object.assign(PREF, await window.preferencias() || {});
+    else for (const k of ["saida", "proj", "zip", "juntar", "fechadas", "fundo"]) { const v = localStorage.getItem("aryna-" + k); if (v !== null) PREF[k] = v; }
+  } catch (e) {}
+  if (PREF.saida) { const r = document.querySelector(`input[name=saida][value="${PREF.saida}"]`); if (r) r.checked = true; }
+  if (PREF.proj === "utm-auto") PREF.proj = "utm";
+  if (PREF.proj && [...$("proj").options].some(o => o.value === PREF.proj)) $("proj").value = PREF.proj;
+  if (PREF.zip !== undefined) $("zipar").checked = PREF.zip === "1";
+  if (PREF.juntar !== undefined) $("juntar").checked = PREF.juntar === "1";
+  if (PREF.fechadas !== undefined) $("fechadas").checked = PREF.fechadas === "1";
+  if (PREF.fundo && FUNDOS[PREF.fundo]) { fundo = PREF.fundo; desenhaFundos(); }
+  atualizaOpcoes(); desenhaMapa();
+}
+
+/* ---------- entrada de arquivos ---------- */
+/* ---------- carregamento com o gatinho ---------- */
+// gatinho 3D (three.js); se o computador não tiver WebGL, fica o vídeo
+let usa3d = false;
+function tenta3d() {
+  if (usa3d || !window.gato3d) return;
+  try { usa3d = window.gato3d.iniciar($("gato3d")); } catch (e) { usa3d = false; }
+  if (usa3d) { $("gato3d").hidden = false; $("gato").hidden = true; }
+}
+window.addEventListener("gato3d-pronto", tenta3d);
+tenta3d();
+let inicioCarga = 0;
+const proximoQuadro = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+async function abreCarga(titulo) {
+  $("cTitulo").textContent = titulo; $("cDet").textContent = "";
+  marcaCarga(0);
+  $("carregando").hidden = false;
+  if (usa3d) window.gato3d.comecar();
+  else { try { $("gato").currentTime = 0; await $("gato").play(); } catch (e) {} }
+  inicioCarga = performance.now();
+  await proximoQuadro();
+}
+function marcaCarga(frac, detalhe) {
+  const p = Math.max(0, Math.min(1, frac)) * 100;
+  $("cFeito").style.width = p + "%";
+  $("gato").style.left = p + "%";
+  $("gato3d").style.left = p + "%";
+  $("cPct").textContent = Math.round(p) + "%";
+  if (detalhe !== undefined) $("cDet").textContent = detalhe;
+}
+async function progressoCarga(f, t, detalhe) { marcaCarga(f / t, detalhe); await proximoQuadro(); }
+async function fechaCarga() {
+  marcaCarga(1);
+  // deixa o gatinho chegar ao fim da barra
+  const resta = 900 - (performance.now() - inicioCarga);
+  await new Promise(r => setTimeout(r, Math.max(450, resta)));
+  $("carregando").hidden = true;
+  $("gato").pause();
+  if (usa3d) window.gato3d.parar();
+}
+
+async function adicionar(lista) {
+  const aceitos = [...lista].filter(f => /\.(kml|kmz|gtm|gpx|geojson|json|dxf|shp|dbf|prj|cpg|shx|zip)$/i.test(f.name));
+  if (!aceitos.length) { $("status").textContent = "Nenhum arquivo KML, KMZ, Shapefile, GTM, GPX, GeoJSON, DXF ou ZIP encontrado."; return; }
+  await abreCarga("Importando " + aceitos.length + (aceitos.length === 1 ? " arquivo" : " arquivos"));
+  let i = 0;
+  for (const f of aceitos) {
+    const nome = f.webkitRelativePath || f.name;
+    await progressoCarga(i++ * 0.5, aceitos.length, f.name);
+    arquivos = arquivos.filter(a => a.nome !== nome);
+    arquivos.push({ nome, buffer: await f.arrayBuffer() });
+  }
+  await reler(true);
+}
+
+async function reler(jaAberta) {
+  $("status").textContent = "";
+  const mostra = arquivos.length > 0;
+  if (mostra && !jaAberta) await abreCarga("Lendo arquivos");
+  try {
+    const r = await ConversorGeo.lerEntradas(arquivos.map(a => ({ nome: a.nome, buffer: a.buffer.slice(0) })), opcoes(), deps,
+      mostra ? (f, t, e) => progressoCarga(jaAberta ? 0.5 + f / t * 0.5 : f / t, 1, "Lendo " + e) : null);
+    camadas = r.camadas; errosLeitura = r.erros;
+  } catch (e) { camadas = []; errosLeitura = [{ arquivo: "", erro: e.message }]; }
+  // sugere o fuso UTM a partir dos dados
+  zonaArq = camadas.map(k => { const a = zonaDaCamada(k) || { zona: +$("zona").value, sul: $("hemi").value === "S" }; const m = zonaManual[k.nome]; return m ? { ...m, auto: a } : { zona: a.zona, sul: a.sul, auto: a }; });
+  if (!zonaTocada && camadas.length) {
+    const c = []; camadas.forEach(k => k.feicoes.forEach(f => ConversorGeo.coordsDeGeom(f.geometry, c)));
+    if (c.length) { let sx = 0, sy = 0; c.forEach(p => { sx += p[0]; sy += p[1]; }); const z = ConversorGeo.zonaDe(sx / c.length, sy / c.length);
+      if (z.zona >= 17 && z.zona <= 25) { $("zona").value = z.zona; $("hemi").value = z.sul ? "S" : "N"; } }
+  }
+  desenhaLista(); desenhaMapa(); atualizaOpcoes();
+  $("converter").disabled = !camadas.length;
+  if (mostra) await fechaCarga();
+}
+
+function desenhaLista() {
+  const ul = $("lista");
+  $("vazio").hidden = arquivos.length > 0;
+  $("limpar").hidden = !arquivos.length;
+  const contagem = k => {
+    const s = ConversorGeo.separar(k.feicoes, {});
+    const p = [];
+    if (s.pontos.length) p.push(s.pontos.length + (s.pontos.length === 1 ? " ponto" : " pontos"));
+    if (s.linhas.length) p.push(s.linhas.length + (s.linhas.length === 1 ? " linha" : " linhas"));
+    if (s.poligonos.length) p.push(s.poligonos.length + (s.poligonos.length === 1 ? " polígono" : " polígonos"));
+    return p.join(", ") || "sem geometrias";
+  };
+  const itens = camadas.map((k, i) => ({ i, nome: k.nome, tag: tipoDe(k.nome), info: contagem(k) + (k.origemProj ? " · " + k.origemProj : ""), aviso: k.aviso }))
+    .concat(errosLeitura.map(e => ({ nome: e.arquivo, tag: "!", info: e.erro, erro: true })));
+  const comFuso = (saida() === "shp" || saida() === "dxf") && $("proj").value === "utm" && !$("juntar").checked;
+  const zonasOpc = z => { const l = []; for (let n = 17; n <= 25; n++) l.push(n); if (!l.includes(z)) l.push(z); return l.sort((a, b) => a - b).map(n => `<option value="${n}"${n === z ? " selected" : ""}>${n}</option>`).join(""); };
+  const fusoHtml = i => { if (!comFuso || i === undefined || !zonaArq[i]) return ""; const z = zonaArq[i], a = z.auto;
+    const mudou = a && (a.zona !== z.zona || a.sul !== z.sul);
+    return `<span class="zsel">Fuso <select data-zi="${i}" aria-label="Fuso UTM">${zonasOpc(z.zona)}</select><select data-zh="${i}" aria-label="Hemisfério"><option value="N"${!z.sul ? " selected" : ""}>N</option><option value="S"${z.sul ? " selected" : ""}>S</option></select>${mudou ? `<em title="O local dos dados indica ${a.zona}${a.sul ? "S" : "N"}">trocado (dados: ${a.zona}${a.sul ? "S" : "N"})</em>` : ""}</span>`; };
+  ul.innerHTML = itens.map(i => `<li${i.i !== undefined ? ` data-i="${i.i}" class="cam${vendo === i.i ? " sel" : ""}" title="Clique para ver só este arquivo no mapa"` : ""}><span class="tag"${i.i !== undefined ? ` style="background:${corDe(i.i)};color:#fff"` : ""}>${esc(i.tag)}</span><span class="fn" title="${esc(i.nome)}">${esc(i.nome)}<span class="linhaInfo"><small class="${i.erro ? "err" : ""}">${esc(i.info)}</small>${fusoHtml(i.i)}</span>${i.aviso ? `<small class="warn">${esc(i.aviso)}</small>` : ""}</span><button class="x" type="button" data-n="${esc(i.nome)}" aria-label="Remover ${esc(i.nome)}">✕</button></li>`).join("");
+}
+function tipoDe(nome) {
+  const a = arquivos.find(x => x.nome.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "") === nome || x.nome === nome);
+  return a ? (a.nome.match(/\.([^.]+)$/) || ["", "?"])[1].replace(/dbf|prj|cpg|shx/i, "shp") : "kml";
+}
+$("lista").addEventListener("change", e => {
+  const s = e.target.closest("select[data-zi],select[data-zh]"); if (!s) return;
+  const i = +(s.dataset.zi ?? s.dataset.zh), z = zonaArq[i]; if (!z) return;
+  if (s.dataset.zi !== undefined) z.zona = +s.value; else z.sul = s.value === "S";
+  zonaManual[camadas[i].nome] = { zona: z.zona, sul: z.sul };
+  desenhaLista();
+});
+$("lista").addEventListener("click", e => {
+  if (e.target.closest(".zsel")) return;
+  const b = e.target.closest("button[data-n]");
+  if (!b) { const li = e.target.closest("li[data-i]"); if (li) mostrarArquivo(+li.dataset.i); return; }
+  const n = b.dataset.n.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "").toLowerCase();
+  arquivos = arquivos.filter(a => a.nome !== b.dataset.n && a.nome.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "").toLowerCase() !== n);
+  reler();
+});
+$("limpar").onclick = () => { arquivos = []; $("resultado").hidden = true; reler(); };
+$("hint").onclick = () => $("inArq").click();
+$("inArq").onchange = e => { adicionar(e.target.files); e.target.value = ""; };
+$("inPasta").onchange = e => { adicionar(e.target.files); e.target.value = ""; };
+const mapa = $("mapa");
+["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); mapa.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === "drop" || !e.relatedTarget) mapa.classList.remove("over"); }));
+document.addEventListener("drop", async e => {
+  const itens = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (itens.some(i => i.isDirectory)) {
+    const fs = [];
+    const anda = ent => new Promise(res => {
+      if (ent.isFile) ent.file(f => { fs.push(f); res(); }, res);
+      else { const r = ent.createReader(), tudo = []; const le = () => r.readEntries(async lote => { if (!lote.length) { for (const x of tudo) await anda(x); res(); } else { tudo.push(...lote); le(); } }, res); le(); }
+    });
+    for (const i of itens) await anda(i);
+    adicionar(fs);
+  } else adicionar(e.dataTransfer.files);
+});
+document.querySelectorAll("input[name=saida]").forEach(r => r.onchange = () => { prefGrava("saida", saida()); atualizaOpcoes(); desenhaLista(); });
+$("proj").onchange = () => { prefGrava("proj", $("proj").value); atualizaOpcoes(); desenhaLista(); };
+$("zipar").onchange = () => prefGrava("zip", $("zipar").checked ? "1" : "0");
+$("juntar").onchange = () => { prefGrava("juntar", $("juntar").checked ? "1" : "0"); atualizaOpcoes(); desenhaLista(); };
+$("zona").onchange = $("hemi").onchange = () => { zonaTocada = true; if (camadas.some(k => k.precisaFuso || /sem \.prj/.test(k.origemProj || ""))) reler(); };
+$("fechadas").onchange = () => { prefGrava("fechadas", $("fechadas").checked ? "1" : "0"); if (arquivos.some(a => /\.(gtm|dxf)$/i.test(a.nome))) reler(); };
+
+/* ---------- mapa ---------- */
+const CORES = ["#ff2d8a", "#19c3e6", "#ff9a1f", "#a66bff", "#3ddc84", "#ffd400", "#ff5a4f", "#4d8dff"];
+const corDe = i => CORES[i % CORES.length];
+// fundos de mapa (precisam de internet; sem internet o mapa aparece sem fundo)
+const FUNDOS = {
+  satelite: { nome: "Satélite", url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, max: 19, cred: "Imagens © Esri, Maxar, Earthstar Geographics" },
+  relevo: { nome: "Relevo", url: (z, x, y) => `https://tile.opentopomap.org/${z}/${x}/${y}.png`, max: 17, cred: "© OpenStreetMap, SRTM · estilo © OpenTopoMap (CC-BY-SA)" },
+  ruas: { nome: "Ruas", url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, max: 19, cred: "© colaboradores do OpenStreetMap" },
+  nenhum: { nome: "Sem fundo", url: null, cred: "" },
+};
+let fundo = "satelite";
+
+let vendo = null;                  // índice do arquivo mostrado sozinho (null = todos)
+let zoom = { k: 1, dx: 0, dy: 0 }; // zoom e deslocamento do mapa
+const R = 6378137;
+const merc = (lon, lat) => [R * lon * Math.PI / 180, R * Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, lat)) * Math.PI / 360))];
+const lonDe = mx => mx / R * 180 / Math.PI, latDe = my => (2 * Math.atan(Math.exp(my / R)) - Math.PI / 2) * 180 / Math.PI;
+const nomeDe = p => { if (!p) return ""; for (const k of ["nome", "name", "NOME", "Name", "NAME"]) if (p[k] != null && p[k] !== "") return String(p[k]); return ""; };
+function mostrarArquivo(i) { vendo = (i === null || vendo === i) ? null : i; zoom = { k: 1, dx: 0, dy: 0 }; desenhaLista(); desenhaMapa(); }
+function desenhaFundos() {
+  $("fundos").innerHTML = Object.entries(FUNDOS).map(([k, f]) => `<button type="button" data-f="${k}" class="${k === fundo ? "sel" : ""}">${f.nome}</button>`).join("");
+}
+$("fundos").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (!b) return; fundo = b.dataset.f; prefGrava("fundo", fundo); desenhaFundos(); desenhaMapa(); });
+function desenhaMapa() {
+  const svg = $("svg"), W = svg.clientWidth || 600, H = svg.clientHeight || 400;
+  $("hint").hidden = camadas.length > 0;
+  $("mapaCtl").hidden = $("fundos").hidden = !camadas.length;
+  if (vendo !== null && !camadas[vendo]) vendo = null;
+  const visiveis = camadas.map((c, i) => ({ c, i })).filter(o => vendo === null || o.i === vendo);
+  const todas = [];
+  visiveis.forEach(o => o.c.feicoes.forEach(f => ConversorGeo.coordsDeGeom(f.geometry, todas)));
+  let g = "";
+  if (!todas.length) {
+    // folha em branco: curvas de nível decorativas
+    let s = 7;
+    const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let c = 0; c < 2; c++) {
+      const cx = W * (c ? .72 : .28), cy = H * (c ? .62 : .38);
+      for (let i = 1; i <= 9; i++) {
+        const r = i * Math.min(W, H) * .045, pts = [];
+        for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2, rr = r * (1 + .18 * Math.sin(ang * 3 + c * 2) + .06 * rnd()); pts.push([cx + Math.cos(ang) * rr * 1.4, cy + Math.sin(ang) * rr]); }
+        g += `<path d="M${pts.map(p => p.map(v => v.toFixed(1)).join(",")).join("L")}Z" fill="none" stroke="var(--brown)" stroke-opacity="${i % 5 ? .28 : .55}" stroke-width="${i % 5 ? 1 : 1.6}"/>`;
+      }
+    }
+    svg.innerHTML = g; $("legenda").hidden = true; $("credito").textContent = ""; return;
+  }
+  // extensão em Web Mercator (a mesma projeção dos mapas de fundo)
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  todas.forEach(p => { const [mx, my] = merc(p[0], p[1]); if (mx < x0) x0 = mx; if (mx > x1) x1 = mx; if (my < y0) y0 = my; if (my > y1) y1 = my; });
+  const m = { t: 30, r: 16, b: 26, l: 56 };
+  const W2 = W - m.r, H2 = H - m.b;
+  const dx = Math.max(x1 - x0, 200), dy = Math.max(y1 - y0, 200);
+  const sc = Math.min((W2 - m.l) / dx, (H2 - m.t) / dy) * .86 * zoom.k; // pixels por metro
+  const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, cxp = (W + m.l - m.r) / 2 + zoom.dx, cyp = (H + m.t - m.b) / 2 + zoom.dy;
+  const PX = mx => cxp + (mx - cxm) * sc, PY = my => cyp - (my - cym) * sc;
+  const X = (lon, lat) => PX(merc(lon, lat)[0]), Y = (lon, lat) => PY(merc(lon, lat)[1]);
+  const MX = px => cxm + (px - cxp) / sc, MY = py => cym - (py - cyp) / sc;
+  // fundo de mapa (ladrilhos)
+  g += `<clipPath id="folha"><rect x="${m.l}" y="${m.t}" width="${W2 - m.l}" height="${H2 - m.t}"/></clipPath>`;
+  g += `<rect x="${m.l}" y="${m.t}" width="${W2 - m.l}" height="${H2 - m.t}" fill="color-mix(in srgb,var(--sea) 30%,var(--bg))"/>`;
+  const F = FUNDOS[fundo];
+  if (F.url) {
+    const mundo = 2 * Math.PI * R;
+    const z = Math.max(0, Math.min(F.max, Math.round(Math.log2(mundo * sc / 256))));
+    const n = 2 ** z, lado = mundo / n, ladoPx = lado * sc;
+    const tx0 = Math.max(0, Math.floor((MX(m.l) + mundo / 2) / lado)), tx1 = Math.min(n - 1, Math.floor((MX(W2) + mundo / 2) / lado));
+    const ty0 = Math.max(0, Math.floor((mundo / 2 - MY(m.t)) / lado)), ty1 = Math.min(n - 1, Math.floor((mundo / 2 - MY(H2)) / lado));
+    let ladrilhos = "";
+    if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) <= 120)
+      for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++)
+        ladrilhos += `<image href="${F.url(z, tx, ty)}" x="${PX(tx * lado - mundo / 2).toFixed(1)}" y="${PY(mundo / 2 - ty * lado).toFixed(1)}" width="${(ladoPx + .6).toFixed(1)}" height="${(ladoPx + .6).toFixed(1)}" preserveAspectRatio="none"/>`;
+    g += `<g clip-path="url(#folha)">${ladrilhos}</g>`;
+  }
+  $("credito").textContent = F.cred;
+  // grade de coordenadas
+  const passo = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => v / k <= 6) || p * 10; };
+  const lonMin = lonDe(MX(m.l)), lonMax = lonDe(MX(W2)), latMax = latDe(MY(m.t)), latMin = latDe(MY(H2));
+  const sl = passo(lonMax - lonMin), sa = passo(latMax - latMin);
+  const dec = s => Math.max(0, -Math.floor(Math.log10(s) + 1e-9));
+  const grau = (v, s) => { const a = Math.abs(v); if (s < 1 / 6) { const gg = Math.floor(a + 1e-9), mm = (a - gg) * 60; return gg + "°" + mm.toFixed(s < 1 / 60 ? 1 : 0) + "′"; } return a.toFixed(dec(s)) + "°"; };
+  let grade = "", rot = "";
+  for (let v = Math.ceil(lonMin / sl) * sl, i = 0; v <= lonMax && i < 40; v += sl, i++) { const x = X(v, 0).toFixed(1); grade += `M${x} ${m.t}V${H2}`; rot += `<text x="${x}" y="${m.t - 9}" text-anchor="middle">${grau(v, sl)} ${v < 0 ? "W" : "E"}</text>`; }
+  for (let v = Math.ceil(latMin / sa) * sa, i = 0; v <= latMax && i < 40; v += sa, i++) { const y = Y(0, v).toFixed(1); grade += `M${m.l} ${y}H${W2}`; rot += `<text x="${m.l - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${grau(v, sa)} ${v < 0 ? "S" : "N"}</text>`; }
+  g += `<path d="${grade}" clip-path="url(#folha)" stroke="${F.url ? "#ffffff" : "var(--ink)"}" stroke-opacity="${F.url ? .45 : .12}" stroke-dasharray="2 4"/><g font-size="11" fill="var(--mute)">${rot}</g>`;
+  // feições
+  const linha = cs => { const st = Math.max(1, Math.floor(cs.length / 2000)); let d = ""; for (let i = 0; i < cs.length; i += st) d += (i ? "L" : "M") + X(cs[i][0], cs[i][1]).toFixed(1) + "," + Y(cs[i][0], cs[i][1]).toFixed(1); const u = cs[cs.length - 1]; return d + "L" + X(u[0], u[1]).toFixed(1) + "," + Y(u[0], u[1]).toFixed(1); };
+  let feic = "", rotulos = "", nPts = 0;
+  const ocupado = []; // caixas dos nomes já escritos, para não sobrepor
+  const totalPts = visiveis.reduce((s, o) => s + ConversorGeo.separar(o.c.feicoes, {}).pontos.length, 0);
+  visiveis.forEach(({ c: cam, i: ci }) => {
+    const cor = corDe(ci);
+    const s = ConversorGeo.separar(cam.feicoes, {});
+    s.poligonos.forEach(r => { const d = r.poligonos.map(pl => pl.map(a => linha(a) + "Z").join("")).join(""); const n = esc(nomeDe(r.props));
+      feic += `<path d="${d}" fill="${cor}" fill-opacity=".28" fill-rule="evenodd" stroke="#fff" stroke-width="4.5" stroke-opacity=".85" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="2.4" stroke-linejoin="round"><title>${n}</title></path>`; });
+    s.linhas.forEach(r => { const d = r.partes.map(linha).join(""); const n = esc(nomeDe(r.props));
+      feic += `<path d="${d}" fill="none" stroke="#fff" stroke-width="6" stroke-opacity=".9" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><title>${n}</title></path>`; });
+    s.pontos.forEach(r => { if (nPts++ > 8000) return; const x = X(r.coords[0], r.coords[1]), y = Y(r.coords[0], r.coords[1]); const n = nomeDe(r.props);
+      feic += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 0c-2-6-8-9-8-15a8 8 0 1 1 16 0c0 6-6 9-8 15z" fill="${cor}" stroke="#fff" stroke-width="1.8"/><circle cy="-15" r="3" fill="#fff"/><title>${esc(n)}</title></g>`;
+      if (n && totalPts <= 60) { const t = n.length > 22 ? n.slice(0, 21) + "…" : n, cx = x + 10, cy = y - 13, cw = t.length * 6.6, caixa = [cx, cy - 11, cx + cw, cy + 3];
+        if (!ocupado.some(o => caixa[0] < o[2] && caixa[2] > o[0] && caixa[1] < o[3] && caixa[3] > o[1])) { ocupado.push(caixa); rotulos += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}">${esc(t)}</text>`; } } });
+  });
+  g += `<g clip-path="url(#folha)">${feic}<g font-size="12" font-weight="700" fill="#14181c" style="paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round">${rotulos}</g></g>`;
+  // moldura, norte e escala
+  g += `<rect x="${m.l}" y="${m.t}" width="${W2 - m.l}" height="${H2 - m.t}" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+  g += `<g transform="translate(${m.l + 26} ${m.t + 30})"><circle r="17" fill="var(--card)" stroke="var(--ink)" stroke-opacity=".35"/><path d="M0 -12 L6 6 L0 2 L-6 6 Z" fill="var(--ink)"/><text y="-19" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)" style="paint-order:stroke;stroke:var(--card);stroke-width:3px">N</text></g>`;
+  const latC = latDe(MY((m.t + H2) / 2));
+  const mpp = Math.cos(latC * Math.PI / 180) / sc; // metros reais por pixel no centro
+  const alvo = mpp * 110, pot = Math.pow(10, Math.floor(Math.log10(alvo)));
+  const dist = [1, 2, 5, 10].map(k => k * pot).filter(k => k <= alvo).pop() || pot;
+  const px = dist / mpp, rotEsc = dist >= 1000 ? (dist / 1000).toLocaleString("pt-BR") + " km" : dist.toLocaleString("pt-BR") + " m";
+  const ex = m.l + 54, ey = H2 - 16;
+  g += `<g transform="translate(${ex} ${ey})"><rect x="-6" y="-20" width="${px + 12 + rotEsc.length * 7 + 10}" height="30" rx="5" fill="var(--card)" fill-opacity=".92"/><rect width="${(px / 2).toFixed(1)}" height="6" fill="var(--ink)"/><rect x="${(px / 2).toFixed(1)}" width="${(px / 2).toFixed(1)}" height="6" fill="var(--card)" stroke="var(--ink)"/><text x="${(px + 8).toFixed(1)}" y="7" font-size="12" font-weight="600" fill="var(--ink)">${rotEsc}</text></g>`;
+  svg.innerHTML = g;
+  // legenda: clicar mostra só aquele arquivo
+  const leg = camadas.slice(0, 10).map((cam, i) => `<button type="button" data-i="${i}" class="${vendo === i ? "sel" : ""}${vendo !== null && vendo !== i ? " apagado" : ""}"><i style="background:${corDe(i)}"></i>${esc(cam.nome.length > 26 ? cam.nome.slice(0, 25) + "…" : cam.nome)}</button>`);
+  if (camadas.length > 10) leg.push(`<span>+ ${camadas.length - 10} arquivos</span>`);
+  if (vendo !== null) leg.unshift(`<button type="button" data-i="todos" class="todos">Ver todos</button>`);
+  $("legenda").innerHTML = leg.join("");
+  $("legenda").hidden = camadas.length < 1;
+}
+$("legenda").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (!b) return; mostrarArquivo(b.dataset.i === "todos" ? null : +b.dataset.i); });
+// zoom com a roda do mouse, arrastar para mover, duplo clique volta ao início
+{
+  const svg = $("svg"); let arr = null, pendente = false;
+  const redesenha = () => { if (pendente) return; pendente = true; requestAnimationFrame(() => { pendente = false; desenhaMapa(); }); };
+  svg.addEventListener("wheel", e => { if (!camadas.length) return; e.preventDefault(); const r = svg.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const W = svg.clientWidth, H = svg.clientHeight, f = e.deltaY < 0 ? 1.25 : 1 / 1.25; const nk = Math.min(1e5, Math.max(.3, zoom.k * f)), ff = nk / zoom.k;
+    const cx = (W + 56 - 16) / 2, cy = (H + 30 - 26) / 2; zoom.dx = (mx - cx) - ((mx - cx) - zoom.dx) * ff; zoom.dy = (my - cy) - ((my - cy) - zoom.dy) * ff; zoom.k = nk; redesenha(); }, { passive: false });
+  svg.addEventListener("pointerdown", e => { if (!camadas.length) return; arr = { x: e.clientX, y: e.clientY, dx: zoom.dx, dy: zoom.dy }; svg.setPointerCapture(e.pointerId); svg.classList.add("arrastando"); });
+  svg.addEventListener("pointermove", e => { if (!arr) return; zoom.dx = arr.dx + e.clientX - arr.x; zoom.dy = arr.dy + e.clientY - arr.y; redesenha(); });
+  const solta = () => { arr = null; svg.classList.remove("arrastando"); };
+  svg.addEventListener("pointerup", solta); svg.addEventListener("pointercancel", solta);
+  svg.addEventListener("dblclick", () => { zoom = { k: 1, dx: 0, dy: 0 }; desenhaMapa(); });
+  $("zMais").onclick = () => { zoom.k *= 1.5; zoom.dx *= 1.5; zoom.dy *= 1.5; desenhaMapa(); };
+  $("zMenos").onclick = () => { zoom.k /= 1.5; zoom.dx /= 1.5; zoom.dy /= 1.5; desenhaMapa(); };
+  $("zTudo").onclick = () => { zoom = { k: 1, dx: 0, dy: 0 }; desenhaMapa(); };
+}
+desenhaFundos();
+const ro = new ResizeObserver(() => desenhaMapa());
+ro.observe($("mapa"));
+
+/* ---------- conversão e download ---------- */
+let baixaCap = null;
+if (window.claude && window.claude.use) window.claude.use("downloads").then(d => { baixaCap = d; }).catch(() => {});
+
+async function baixar() {
+  if (!ultimo || !ultimo.bytes) return;
+  let { nome, bytes } = ultimo;
+  if (baixaCap) {
+    // dentro do Claude só dá para salvar .zip; um arquivo único vai dentro de um zip
+    if (!/\.zip$/i.test(nome)) { const z = new JSZip(); z.file(nome, bytes); bytes = await z.generateAsync({ type: "uint8array", compression: "DEFLATE" }); nome = nome.replace(/\.[^.]+$/, "") + ".zip"; }
+    try { await baixaCap.save({ filename: nome, data: new Blob([bytes]) }); $("status").textContent = "Arquivo salvo: " + nome; }
+    catch (e) { $("status").textContent = e && e.code === "declined" ? "Download cancelado." : "Não foi possível salvar aqui: " + (e && e.message || e); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  $("status").textContent = "Download iniciado: " + nome;
+}
+$("baixar").onclick = baixar;
+$("fecharRes").onclick = () => { $("resultado").hidden = true; };
+
+/* ---------- programa do Windows: salvar direto numa pasta ---------- */
+const programa = typeof window.salvarArquivos === "function";
+let pastaDestino = "";
+function mostraDestino() {
+  const d = $("destino");
+  d.textContent = pastaDestino || "Nenhuma pasta escolhida";
+  d.title = pastaDestino;
+  d.classList.toggle("vazio", !pastaDestino);
+  $("escolherDestino").textContent = pastaDestino ? "Trocar…" : "Escolher pasta…";
+}
+if (programa) {
+  $("boxDestino").hidden = false;
+  window.pastaInicial().then(p => { pastaDestino = p || ""; mostraDestino(); }).catch(() => mostraDestino());
+  $("escolherDestino").onclick = async () => { const p = await pedePasta(pastaDestino); if (p) { pastaDestino = p; mostraDestino(); } };
+  $("abrirPasta").onclick = () => window.abrirPasta(pastaDestino).catch(() => {});
+}
+// abre a janela de pastas do Windows; se ela falhar, deixa digitar ou colar o caminho
+let escolhendo = false;
+async function pedePasta(atual) {
+  if (escolhendo) return "";
+  escolhendo = true; $("escolherDestino").disabled = true;
+  try { return await window.escolherPasta(atual || ""); }
+  catch (e) {
+    const p = prompt("Não consegui abrir a janela de pastas do Windows.\nDigite ou cole o caminho da pasta onde salvar:", atual || "");
+    return p ? p.trim().replace(/^"|"$/g, "") : "";
+  } finally { escolhendo = false; $("escolherDestino").disabled = false; }
+}
+function paraBase64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// junta os arquivos de cada shapefile (.shp .shx .dbf .prj .cpg) num .zip por arquivo de origem
+async function saidasFinais() {
+  if (saida() !== "shp" || !$("zipar").checked) return ultimo.saidas;
+  const grupos = new Map();
+  for (const s of ultimo.saidas) {
+    const base = s.caminho.includes("/") ? s.caminho.split("/")[0]
+      : s.caminho.replace(/_(pontos|linhas|poligonos)(_utm\d+[ns])?\.\w+$/i, "");
+    if (!grupos.has(base)) grupos.set(base, new JSZip());
+    grupos.get(base).file(s.caminho.replace(/^.*\//, ""), s.bytes);
+  }
+  const out = [];
+  for (const [base, zip] of grupos) out.push({ caminho: base + "_shp.zip", bytes: await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" }) });
+  return out;
+}
+async function salvarNaPasta() {
+  const finais = await saidasFinais();
+  const lista = finais.map(s => s.caminho);
+  const existentes = await window.arquivosExistentes(pastaDestino, lista);
+  if (existentes && existentes.length) {
+    const nomes = existentes.slice(0, 6).join("\n") + (existentes.length > 6 ? "\n… e mais " + (existentes.length - 6) : "");
+    if (!confirm("Estes arquivos já existem na pasta e serão substituídos:\n\n" + nomes + "\n\nSubstituir?")) { $("status").textContent = "Nada foi salvo."; return false; }
+  }
+  const gravados = await window.salvarArquivos(pastaDestino, finais.map(s => ({ caminho: s.caminho, base64: paraBase64(s.bytes) })));
+  $("status").textContent = gravados.length + (gravados.length === 1 ? " arquivo salvo em " : " arquivos salvos em ") + pastaDestino;
+  return true;
+}
+
+$("converter").onclick = async () => {
+  const b = $("converter");
+  if (programa && !pastaDestino) {
+    const p = await pedePasta(""); if (!p) { $("status").textContent = "Escolha a pasta onde salvar."; return; } pastaDestino = p; mostraDestino();
+  }
+  b.disabled = true; $("status").textContent = "";
+  await abreCarga("Convertendo para " + NOMES_SAIDA[saida()]);
+  try {
+    ultimo = await ConversorGeo.converter(arquivos.map(a => ({ nome: a.nome, buffer: a.buffer.slice(0) })), opcoes(), deps, progressoCarga);
+    await fechaCarga();
+    const linhas = ultimo.relatorio.map(r => `<tr><td data-l="Origem">${esc(r.arquivo)}${(r.avisos || []).map(a => `<div class="warn">${esc(a)}</div>`).join("")}${r.erro ? `<div class="warn">${esc(r.erro)}</div>` : ""}</td><td class="n" data-l="Pontos">${r.pontos || 0}</td><td class="n" data-l="Linhas">${r.linhas || 0}</td><td class="n" data-l="Polígonos">${r.poligonos || 0}</td><td data-l="Sistema">${esc(r.projecao || "")}</td><td data-l="Gerado">${r.saidas.map(esc).join("<br>") || "—"}</td></tr>`)
+      .concat(ultimo.erros.map(e => `<tr><td data-l="Origem">${esc(e.arquivo)}</td><td colspan="5" class="warn" data-l="Erro">${esc(e.erro)}</td></tr>`));
+    $("tabela").innerHTML = linhas.join("");
+    $("resultado").hidden = false;
+    $("abrirPasta").hidden = true; $("baixar").hidden = true;
+    if (!ultimo.saidas.length) { $("resTitulo").textContent = "Nada foi gerado"; $("status").textContent = "Nenhuma geometria encontrada."; }
+    else if (programa) {
+      const ok = await salvarNaPasta();
+      $("resTitulo").textContent = ok ? "Salvo em " + pastaDestino : "Convertido, mas não salvo";
+      $("abrirPasta").hidden = !ok;
+    } else { $("resTitulo").textContent = "Pronto: " + ultimo.nome; $("baixar").hidden = false; await baixar(); }
+  } catch (e) { $("carregando").hidden = true; $("status").textContent = "Erro: " + (e.message || e); }
+  b.disabled = false;
+};
+
+atualizaOpcoes(); desenhaMapa();
+prefCarrega();
+}
+</script>
+<script type="module" src="gato3d.js"></script>

@@ -1,0 +1,5 @@
+dist/
+node_modules/
+saida/
+rsrc_windows_*.syso
+.idea/
